@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Online Ballot</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; margin: 20px; }
+    .box { background: #3498db; color: white; font-size: 18px; 
+           border-radius: 10px; padding: 20px; cursor: pointer; }
+    .box.revealed { background: #2ecc71; cursor: not-allowed; }
+    #grid, #instructions { display: none; }
+    #nameSection { margin-top: 100px; }
+    #nameInput { font-size: 24px; padding: 15px; width: 60%; max-width: 400px;
+                 border-radius: 10px; border: 2px solid #3498db; text-align: center; }
+    #startBtn { font-size: 22px; padding: 15px 30px; margin-top: 20px;
+                background-color: #3498db; color: white; border: none;
+                border-radius: 10px; cursor: pointer; }
+    #startBtn:hover { background-color: #2ecc71; }
+  </style>
+</head>
+<body>
+  <h2>Welcome to the Ballot 🎲</h2>
+  
+  <div id="nameSection">
+    <p style="font-size:20px;">Please enter your name to begin:</p>
+    <input id="nameInput" type="text" placeholder="Enter your name" />
+    <br>
+    <button id="startBtn" onclick="startBallot()">Start</button>
+  </div>
+
+  <div id="instructions">
+    <h3>Now pick a box 👇</h3>
+  </div>
+  
+  <div class="grid" id="grid"></div>
+
+  <script>
+    let userName = "";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7skxPT3UF3ZL66ohB2McxOqHkb0XOybHzAgFQX0znaGbab_p8cNA0SCvbiQsIKD-A/exec"; // Replace with Apps Script Web App URL
+
+    function startBallot() {
+      const nameField = document.getElementById("nameInput").value.trim();
+      if (!nameField) {
+        alert("Please enter your name to continue.");
+        return;
+      }
+      userName = nameField;
+      document.getElementById("nameSection").style.display = "none";
+      document.getElementById("instructions").style.display = "block";
+      document.getElementById("grid").style.display = "grid";
+    }
+
+    // Preload 80 boxes with 20 slots for each team
+    let teams = Array(20).fill("Team A")
+                .concat(Array(20).fill("Team B"))
+                .concat(Array(20).fill("Team C"))
+                .concat(Array(20).fill("Team D"));
+    teams = teams.sort(() => Math.random() - 0.5);
+
+    const grid = document.getElementById("grid");
+
+    teams.forEach((team, i) => {
+      const box = document.createElement("div");
+      box.className = "box";
+      box.textContent = i + 1;
+
+      box.onclick = function() {
+        if (box.classList.contains("revealed")) return;
+        if (!userName) {
+          alert("Enter your name first!");
+          return;
+        }
+
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ name: userName, team: team, box: i + 1 }),
+        })
+        .then(r => r.json())
+        .then(data => {
+          if (data.success) {
+            box.classList.add("revealed");
+            box.textContent = team;
+            alert("✅ You have been assigned to " + team + "!");
+          } else if (data.error === "duplicate_name") {
+            alert("⚠️ You have already chosen!");
+          } else if (data.error === "duplicate_box") {
+            alert("⚠️ This box was already taken. Please refresh.");
+          } else if (data.error === "team_full") {
+            alert("⚠️ " + team + " is already full. Please refresh and pick again.");
+          } else {
+            alert("❌ Error: " + data.error);
+          }
+        })
+        .catch(err => {
+          alert("❌ Network error while submitting. Try again.");
+        });
+      };
+
+      grid.appendChild(box);
+    });
+  </script>
+</body>
+</html>
